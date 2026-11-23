@@ -4,6 +4,7 @@ import com.borrowed.app.BuildConfig
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.postgrest.Postgrest
+import io.ktor.client.engine.okhttp.OkHttp
 
 /**
  * Provides one shared Supabase client for the app.
@@ -25,8 +26,10 @@ object SupabaseClientProvider {
             supabaseUrl = BuildConfig.SUPABASE_URL,
             supabaseKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY
         ) {
+            httpEngine = OkHttp.create()
             install(Auth)
             install(Postgrest)
         }
     }
 }
+

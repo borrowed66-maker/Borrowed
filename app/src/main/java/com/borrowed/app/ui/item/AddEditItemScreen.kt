@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -56,15 +57,23 @@ fun AddEditItemScreen(
     initialContactNumber: String = "",
     initialLentDate: String = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE),
     initialReturnDate: String = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE),
-    initialNotes: String = ""
+    initialNotes: String = "",
+    isLoading: Boolean = false,
+    isSaving: Boolean = false,
+    isDeleting: Boolean = false,
+    errorMessage: String? = null,
+    isEditing: Boolean = false,
+    onDelete: () -> Unit = {},
+    onDismissError: () -> Unit = {}
 ) {
-    var itemName by rememberSaveable { mutableStateOf(initialItemName) }
-    var borrowerName by rememberSaveable { mutableStateOf(initialBorrowerName) }
-    var contactNumber by rememberSaveable { mutableStateOf(initialContactNumber) }
-    var lentDate by rememberSaveable { mutableStateOf(initialLentDate) }
-    var returnDate by rememberSaveable { mutableStateOf(initialReturnDate) }
-    var notes by rememberSaveable { mutableStateOf(initialNotes) }
+    var itemName by rememberSaveable(initialItemName) { mutableStateOf(initialItemName) }
+    var borrowerName by rememberSaveable(initialBorrowerName) { mutableStateOf(initialBorrowerName) }
+    var contactNumber by rememberSaveable(initialContactNumber) { mutableStateOf(initialContactNumber) }
+    var lentDate by rememberSaveable(initialLentDate) { mutableStateOf(initialLentDate) }
+    var returnDate by rememberSaveable(initialReturnDate) { mutableStateOf(initialReturnDate) }
+    var notes by rememberSaveable(initialNotes) { mutableStateOf(initialNotes) }
     var datePickerFor by remember { mutableStateOf<String?>(null) }
+    var showDeleteConfirmation by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -74,9 +83,16 @@ fun AddEditItemScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = "Add lending record",
+            text = if (isEditing) "Edit lending record" else "Add lending record",
             style = MaterialTheme.typography.headlineMedium
         )
+        if (isLoading) {
+            Text("Loading lending record…", color = MaterialTheme.colorScheme.primary)
+        }
+        errorMessage?.let { message ->
+            Text(message, color = MaterialTheme.colorScheme.error)
+            TextButton(onClick = onDismissError) { Text("Dismiss") }
+        }
         Text(
             text = "Enter the item and borrower details below.",
             style = MaterialTheme.typography.bodyMedium,
@@ -86,6 +102,7 @@ fun AddEditItemScreen(
         OutlinedTextField(
             value = itemName,
             onValueChange = { itemName = it },
+            enabled = !isLoading && !isSaving,
             label = { Text("Item name") },
             placeholder = { Text("e.g. Calculator") },
             singleLine = true,
@@ -94,6 +111,7 @@ fun AddEditItemScreen(
         OutlinedTextField(
             value = borrowerName,
             onValueChange = { borrowerName = it },
+            enabled = !isLoading && !isSaving,
             label = { Text("Borrower name") },
             placeholder = { Text("Who borrowed the item?") },
             singleLine = true,
@@ -102,6 +120,7 @@ fun AddEditItemScreen(
         OutlinedTextField(
             value = contactNumber,
             onValueChange = { contactNumber = it },
+            enabled = !isLoading && !isSaving,
             label = { Text("Contact number (optional)") },
             placeholder = { Text("Enter phone number") },
             singleLine = true,
@@ -131,6 +150,7 @@ fun AddEditItemScreen(
         OutlinedTextField(
             value = notes,
             onValueChange = { notes = it },
+            enabled = !isLoading && !isSaving,
             label = { Text("Notes (optional)") },
             placeholder = { Text("Add any useful details") },
             minLines = 3,
@@ -144,11 +164,13 @@ fun AddEditItemScreen(
         ) {
             TextButton(
                 onClick = onCancel,
+                enabled = !isSaving && !isDeleting,
                 modifier = Modifier.weight(1f)
             ) {
                 Text("Cancel")
             }
             Button(
+                enabled = !isLoading && !isSaving && !isDeleting,
                 onClick = {
                     onSave(
                         AddEditItemForm(
@@ -163,9 +185,36 @@ fun AddEditItemScreen(
                 },
                 modifier = Modifier.weight(1f)
             ) {
-                Text("Save")
+                Text(if (isSaving) "Saving…" else "Save")
             }
         }
+
+        if (isEditing) {
+            TextButton(
+                onClick = { showDeleteConfirmation = true },
+                enabled = !isSaving && !isDeleting,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (isDeleting) "Deleting…" else "Delete lending record", color = MaterialTheme.colorScheme.error)
+            }
+        }
+    }
+
+    if (showDeleteConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirmation = false },
+            title = { Text("Delete lending record?") },
+            text = { Text("This record will be permanently deleted. This action cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDeleteConfirmation = false
+                    onDelete()
+                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirmation = false }) { Text("Cancel") }
+            }
+        )
     }
 
     if (datePickerFor != null) {

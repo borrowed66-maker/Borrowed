@@ -20,6 +20,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -28,6 +30,7 @@ import com.borrowed.app.ui.auth.AuthenticationScreen
 import com.borrowed.app.ui.auth.SessionLoadingScreen
 import com.borrowed.app.ui.item.AddEditItemScreen
 import com.borrowed.app.ui.viewmodel.AuthViewModel
+import com.borrowed.app.ui.viewmodel.AddEditViewModel
 
 @Composable
 fun AppNavigation(
@@ -68,16 +71,51 @@ fun AppNavigation(
 
         composable(AppRoutes.HOME) {
             HomePlaceholder(
-                onAddItem = { navController.navigate(AppRoutes.ADD_EDIT_ITEM) },
+                onAddItem = { navController.navigate(AppRoutes.addEditItem()) },
                 onSettings = { navController.navigate(AppRoutes.SETTINGS) },
                 onSignOut = authViewModel::signOut
             )
         }
 
-        composable(AppRoutes.ADD_EDIT_ITEM) {
+        composable(
+            route = AppRoutes.ADD_EDIT_ITEM,
+            arguments = listOf(navArgument("itemId") {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            })
+        ) { backStackEntry ->
+            val itemId = backStackEntry.arguments?.getString("itemId")
+            val itemViewModel: AddEditViewModel = viewModel()
+            val itemState by itemViewModel.uiState.collectAsStateWithLifecycle()
+
+            LaunchedEffect(itemId) {
+                itemViewModel.loadItem(itemId)
+            }
+            LaunchedEffect(itemState.isSaved, itemState.isDeleted) {
+                if (itemState.isSaved || itemState.isDeleted) {
+                    navController.popBackStack()
+                }
+            }
+
             AddEditItemScreen(
-                onSave = { /* Supabase saving is connected in Commit 10. */ },
-                onCancel = { navController.popBackStack() }
+                onSave = itemViewModel::save,
+                onCancel = { navController.popBackStack() },
+                initialItemName = itemState.item?.itemName.orEmpty(),
+                initialBorrowerName = itemState.item?.borrowerName.orEmpty(),
+                initialContactNumber = itemState.item?.contactNumber.orEmpty(),
+                initialLentDate = itemState.item?.lentDate
+                    ?: java.time.LocalDate.now().toString(),
+                initialReturnDate = itemState.item?.returnDate
+                    ?: java.time.LocalDate.now().toString(),
+                initialNotes = itemState.item?.notes.orEmpty(),
+                isLoading = itemState.isLoading,
+                isSaving = itemState.isSaving,
+                isDeleting = itemState.isDeleting,
+                errorMessage = itemState.errorMessage,
+                isEditing = itemId != null,
+                onDelete = itemViewModel::deleteItem,
+                onDismissError = itemViewModel::clearError
             )
         }
 

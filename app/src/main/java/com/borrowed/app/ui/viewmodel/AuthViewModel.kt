@@ -5,9 +5,10 @@ import androidx.lifecycle.viewModelScope
 import com.borrowed.app.data.repository.AuthRepository
 import com.borrowed.app.data.remote.SupabaseClientProvider
 import io.github.jan.supabase.auth.status.SessionStatus
+import io.github.jan.supabase.exceptions.RestException
+import io.github.jan.supabase.exceptions.HttpRequestException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -194,11 +195,51 @@ class AuthViewModel : ViewModel() {
     }
 
     private fun readableError(exception: Exception): String {
+        if (exception is RestException) {
+            val errorKey = exception.error.lowercase()
+            val desc = exception.description.orEmpty().lowercase()
+            val combined = "$errorKey $desc"
+
+            return when {
+                combined.contains("rate_limit") || combined.contains("rate limit") -> {
+                    "Email rate limit exceeded. Please wait a few minutes before trying again."
+                }
+                combined.contains("invalid_credentials") || combined.contains("invalid login") || combined.contains("invalid_grant") -> {
+                    "Invalid email address or password."
+                }
+                combined.contains("already registered") || combined.contains("user_already_exists") || combined.contains("already_exists") -> {
+                    "An account with this email address already exists."
+                }
+                combined.contains("email_not_confirmed") || combined.contains("not confirmed") -> {
+                    "Please check your inbox and confirm your email address before signing in."
+                }
+                combined.contains("weak_password") -> {
+                    "Password is too weak. Please use a password with at least 6 characters."
+                }
+                exception.description?.isNotBlank() == true -> {
+                    exception.description!!.substringBefore("\n").substringBefore("URL:").trim()
+                }
+                else -> {
+                    exception.error.replace("_", " ").replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+                }
+            }
+        }
+
+        if (exception is HttpRequestException) {
+            return "Unable to connect to the server. Please check your internet connection and try again."
+        }
+
         val message = exception.message?.trim().orEmpty()
-        return if (message.isBlank()) {
-            "Something went wrong. Please try again."
-        } else {
-            message.take(220)
+        return when {
+            message.contains("Connection reset", ignoreCase = true) ||
+            message.contains("ConnectException", ignoreCase = true) ||
+            message.contains("UnknownHostException", ignoreCase = true) ||
+            message.contains("SocketTimeoutException", ignoreCase = true) ||
+            message.contains("SocketException", ignoreCase = true) -> {
+                "Unable to connect to the server. Please check your internet connection and try again."
+            }
+            message.isBlank() -> "Something went wrong. Please try again."
+            else -> message.substringBefore("\n").substringBefore("URL:").take(150)
         }
     }
 }

@@ -1,9 +1,11 @@
 -- Borrowed: Row-Level Security policies for borrowed_items
+-- Run this script in the SQL Editor of the existing Supabase project.
 -- These policies allow authenticated users to manage only their own rows.
 
 -- Ensure Row-Level Security remains enabled.
 alter table public.borrowed_items enable row level security;
 
+-- Remove the policies first so this script can safely be run again.
 drop policy if exists "Users can view their own borrowed items"
     on public.borrowed_items;
 drop policy if exists "Users can insert their own borrowed items"

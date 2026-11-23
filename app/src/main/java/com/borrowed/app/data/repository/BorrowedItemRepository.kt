@@ -4,11 +4,7 @@ import com.borrowed.app.data.model.BorrowedItem
 import com.borrowed.app.data.remote.SupabaseClientProvider
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
-import io.github.jan.supabase.auth.currentUserOrNull
 import io.github.jan.supabase.postgrest.from
-import io.github.jan.supabase.postgrest.query.filter.eq
-import io.github.jan.supabase.postgrest.result.decodeList
-import io.github.jan.supabase.postgrest.result.decodeSingle
 
 /**
  * Handles create, read, update and delete operations for lending records.

@@ -1,0 +1,66 @@
+package com.borrowed.app.ui.viewmodel
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.borrowed.app.data.repository.BorrowedItemRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** Loads the signed-in user's lending records for the Home screen. */
+class HomeViewModel(
+    private val repository: BorrowedItemRepository = BorrowedItemRepository()
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(HomeUiState())
+    val uiState = _uiState.asStateFlow()
+
+    init {
+        loadItems()
+    }
+
+    /** Loads or refreshes the current user's lending records. */
+    fun loadItems() {
+        if (_uiState.value.isLoading) return
+
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isLoading = true,
+                    errorMessage = null
+                )
+            }
+
+            try {
+                val items = repository.getItems().getOrThrow()
+                _uiState.update {
+                    it.copy(
+                        items = items,
+                        isLoading = false,
+                        hasLoaded = true,
+                        errorMessage = null
+                    )
+                }
+            } catch (exception: Exception) {
+                val message = exception.message
+                    ?.trim()
+                    ?.takeIf { it.isNotBlank() }
+                    ?: "Unable to load your lending records. Please try again."
+
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        hasLoaded = true,
+                        errorMessage = message.take(220)
+                    )
+                }
+            }
+        }
+    }
+
+    /** Clears the error message after it has been displayed. */
+    fun clearError() {
+        _uiState.update { it.copy(errorMessage = null) }
+    }
+}
