@@ -59,6 +59,11 @@ class HomeViewModel(
         }
     }
 
+    /** Changes the filter used by the Home screen item list. */
+    fun selectFilter(filter: HomeFilter) {
+        _uiState.update { it.copy(selectedFilter = filter) }
+    }
+
     /** Clears the error message after it has been displayed. */
     fun clearError() {
         _uiState.update { it.copy(errorMessage = null) }

@@ -1,5 +1,6 @@
 package com.borrowed.app.ui.home
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,14 +9,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -26,13 +26,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.borrowed.app.data.model.BorrowedItem
+import com.borrowed.app.ui.viewmodel.HomeFilter
 import com.borrowed.app.ui.viewmodel.HomeUiState
+import com.borrowed.app.ui.viewmodel.isOverdue
 
 /**
- * Home dashboard UI.
+ * Home dashboard UI with item filters and overdue information.
  *
- * This screen is prepared in Commit 12. Navigation and ViewModel connection
- * are completed in a later commit.
+ * Navigation and ViewModel connection are completed in Commit 15.
  */
 @Composable
 fun HomeScreen(
@@ -41,7 +42,8 @@ fun HomeScreen(
     onItemClick: (BorrowedItem) -> Unit,
     onSettings: () -> Unit,
     onSignOut: () -> Unit,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    onFilterChange: (HomeFilter) -> Unit
 ) {
     val totalItems = state.items.size
     val returnedItems = state.items.count { it.isReturned }
@@ -95,24 +97,15 @@ fun HomeScreen(
         Spacer(modifier = Modifier.height(12.dp))
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            SummaryCard(
-                title = "Total items",
-                value = totalItems.toString(),
-                modifier = Modifier.weight(1f)
-            )
-            SummaryCard(
-                title = "With others",
-                value = activeItems.toString(),
-                modifier = Modifier.weight(1f)
-            )
-            SummaryCard(
-                title = "Returned",
-                value = returnedItems.toString(),
-                modifier = Modifier.weight(1f)
-            )
+            SummaryCard("Total", totalItems.toString())
+            SummaryCard("With others", activeItems.toString())
+            SummaryCard("Returned", returnedItems.toString())
+            SummaryCard("Overdue", state.overdueCount.toString())
         }
 
         Spacer(modifier = Modifier.height(26.dp))
@@ -128,10 +121,36 @@ fun HomeScreen(
                 fontWeight = FontWeight.SemiBold
             )
             Text(
-                text = "$totalItems ${if (totalItems == 1) "item" else "items"}",
+                text = "${state.filteredItems.size} shown",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            HomeFilter.values().forEach { filter ->
+                FilterChip(
+                    selected = state.selectedFilter == filter,
+                    onClick = { onFilterChange(filter) },
+                    label = {
+                        Text(
+                            when (filter) {
+                                HomeFilter.ALL -> "All"
+                                HomeFilter.ACTIVE -> "Active"
+                                HomeFilter.RETURNED -> "Returned"
+                                HomeFilter.OVERDUE -> "Overdue (${state.overdueCount})"
+                            }
+                        )
+                    }
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -176,7 +195,7 @@ fun HomeScreen(
                 }
             }
 
-            state.items.isEmpty() -> {
+            state.filteredItems.isEmpty() -> {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(
@@ -190,19 +209,30 @@ fun HomeScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "No items yet",
+                            text = when (state.selectedFilter) {
+                                HomeFilter.ALL -> "No items yet"
+                                HomeFilter.ACTIVE -> "No active items"
+                                HomeFilter.RETURNED -> "No returned items"
+                                HomeFilter.OVERDUE -> "No overdue items"
+                            },
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "Add an item when you lend something to someone.",
+                            text = if (state.selectedFilter == HomeFilter.ALL) {
+                                "Add an item when you lend something to someone."
+                            } else {
+                                "There are no items in this filter."
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Button(onClick = onAddItem) {
-                            Text("Add your first item")
+                        if (state.selectedFilter == HomeFilter.ALL) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Button(onClick = onAddItem) {
+                                Text("Add your first item")
+                            }
                         }
                     }
                 }
@@ -210,7 +240,7 @@ fun HomeScreen(
 
             else -> {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    state.items.forEach { item ->
+                    state.filteredItems.forEach { item ->
                         BorrowedItemCard(
                             item = item,
                             onClick = { onItemClick(item) }
@@ -244,19 +274,15 @@ fun HomeScreen(
 @Composable
 private fun SummaryCard(
     title: String,
-    value: String,
-    modifier: Modifier = Modifier
+    value: String
 ) {
     Card(
-        modifier = modifier,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer
         )
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 16.dp)
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 16.dp)
         ) {
             Text(
                 text = value,
@@ -279,6 +305,8 @@ private fun BorrowedItemCard(
     item: BorrowedItem,
     onClick: () -> Unit
 ) {
+    val overdue = item.isOverdue()
+
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
@@ -300,21 +328,25 @@ private fun BorrowedItemCard(
                     fontWeight = FontWeight.SemiBold
                 )
                 Surface(
-                    color = if (item.isReturned) {
-                        MaterialTheme.colorScheme.secondaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.primaryContainer
+                    color = when {
+                        item.isReturned -> MaterialTheme.colorScheme.secondaryContainer
+                        overdue -> MaterialTheme.colorScheme.errorContainer
+                        else -> MaterialTheme.colorScheme.primaryContainer
                     },
                     shape = MaterialTheme.shapes.small
                 ) {
                     Text(
-                        text = if (item.isReturned) "Returned" else "With borrower",
+                        text = when {
+                            item.isReturned -> "Returned"
+                            overdue -> "Overdue"
+                            else -> "With borrower"
+                        },
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (item.isReturned) {
-                            MaterialTheme.colorScheme.onSecondaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onPrimaryContainer
+                        color = when {
+                            item.isReturned -> MaterialTheme.colorScheme.onSecondaryContainer
+                            overdue -> MaterialTheme.colorScheme.onErrorContainer
+                            else -> MaterialTheme.colorScheme.onPrimaryContainer
                         }
                     )
                 }
