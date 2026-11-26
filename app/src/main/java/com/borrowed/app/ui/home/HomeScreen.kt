@@ -21,11 +21,16 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.borrowed.app.data.model.BorrowedItem
+import com.borrowed.app.ui.components.BorrowedItemPreviewDialog
 import com.borrowed.app.ui.viewmodel.HomeFilter
 import com.borrowed.app.ui.viewmodel.HomeUiState
 import com.borrowed.app.ui.viewmodel.isOverdue
@@ -45,6 +50,8 @@ fun HomeScreen(
     onRetry: () -> Unit,
     onFilterChange: (HomeFilter) -> Unit
 ) {
+    var selectedItem by remember { mutableStateOf<BorrowedItem?>(null) }
+
     val totalItems = state.items.size
     val returnedItems = state.items.count { it.isReturned }
     val activeItems = totalItems - returnedItems
@@ -268,6 +275,17 @@ fun HomeScreen(
             Text("Sign out")
         }
         Spacer(modifier = Modifier.height(12.dp))
+    }
+
+    selectedItem?.let { item ->
+        BorrowedItemPreviewDialog(
+            item = item,
+            onDismiss = { selectedItem = null },
+            onEdit = {
+                selectedItem = null
+                onItemClick(item)
+            }
+        )
     }
 }
 
