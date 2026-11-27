@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.borrowed.app.data.model.BorrowedItem
 import com.borrowed.app.ui.components.BorrowedItemPreviewDialog
+import com.borrowed.app.ui.components.ConfirmationDialog
 import com.borrowed.app.ui.viewmodel.HomeFilter
 import com.borrowed.app.ui.viewmodel.HomeUiState
 import com.borrowed.app.ui.viewmodel.isOverdue
@@ -38,7 +39,7 @@ import com.borrowed.app.ui.viewmodel.isOverdue
 /**
  * Home dashboard UI with item filters and overdue information.
  *
- * Navigation and ViewModel connection are completed in Commit 15.
+ * Displays the signed-in user's records and sends actions to the Home ViewModel.
  */
 @Composable
 fun HomeScreen(
@@ -48,9 +49,11 @@ fun HomeScreen(
     onSettings: () -> Unit,
     onSignOut: () -> Unit,
     onRetry: () -> Unit,
-    onFilterChange: (HomeFilter) -> Unit
+    onFilterChange: (HomeFilter) -> Unit,
+    onMarkReturned: (String) -> Unit
 ) {
     var selectedItem by remember { mutableStateOf<BorrowedItem?>(null) }
+    var itemToMarkReturned by remember { mutableStateOf<BorrowedItem?>(null) }
 
     val totalItems = state.items.size
     val returnedItems = state.items.count { it.isReturned }
@@ -92,6 +95,23 @@ fun HomeScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text("＋  Add an item")
+        }
+
+        if (state.errorMessage != null && state.items.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer
+                )
+            ) {
+                Text(
+                    text = state.errorMessage,
+                    modifier = Modifier.padding(14.dp),
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(22.dp))
@@ -284,7 +304,24 @@ fun HomeScreen(
             onEdit = {
                 selectedItem = null
                 onItemClick(item)
+            },
+            onMarkReturned = {
+                selectedItem = null
+                itemToMarkReturned = item
             }
+        )
+    }
+
+    itemToMarkReturned?.let { item ->
+        ConfirmationDialog(
+            title = "Mark as returned?",
+            message = "Confirm that ${item.itemName} has been returned by ${item.borrowerName}.",
+            confirmText = "Mark returned",
+            onConfirm = {
+                item.id?.let(onMarkReturned)
+                itemToMarkReturned = null
+            },
+            onDismiss = { itemToMarkReturned = null }
         )
     }
 }

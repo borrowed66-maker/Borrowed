@@ -2,6 +2,8 @@ package com.borrowed.app.ui.components
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -22,7 +24,8 @@ import com.borrowed.app.data.model.BorrowedItem
 fun BorrowedItemPreviewDialog(
     item: BorrowedItem,
     onDismiss: () -> Unit,
-    onEdit: () -> Unit
+    onEdit: () -> Unit,
+    onMarkReturned: () -> Unit
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -46,8 +49,15 @@ fun BorrowedItemPreviewDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onEdit) {
-                Text("Edit item")
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (!item.isReturned) {
+                    TextButton(onClick = onMarkReturned) {
+                        Text("Mark as returned")
+                    }
+                }
+                TextButton(onClick = onEdit) {
+                    Text("Edit item")
+                }
             }
         },
         dismissButton = {

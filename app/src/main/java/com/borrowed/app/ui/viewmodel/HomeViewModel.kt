@@ -64,6 +64,30 @@ class HomeViewModel(
         _uiState.update { it.copy(selectedFilter = filter) }
     }
 
+
+    /** Marks a lending record as returned and refreshes the Home list. */
+    fun markAsReturned(itemId: String) {
+        viewModelScope.launch {
+            try {
+                repository.markAsReturned(itemId).getOrThrow()
+                _uiState.update { current ->
+                    current.copy(
+                        items = current.items.map { item ->
+                            if (item.id == itemId) item.copy(isReturned = true) else item
+                        },
+                        errorMessage = null
+                    )
+                }
+            } catch (exception: Exception) {
+                val message = exception.message
+                    ?.trim()
+                    ?.takeIf { it.isNotBlank() }
+                    ?: "Unable to update this lending record. Please try again."
+                _uiState.update { it.copy(errorMessage = message.take(220)) }
+            }
+        }
+    }
+
     /** Clears the error message after it has been displayed. */
     fun clearError() {
         _uiState.update { it.copy(errorMessage = null) }

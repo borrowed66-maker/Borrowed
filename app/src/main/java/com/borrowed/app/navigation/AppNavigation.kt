@@ -10,12 +10,11 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -25,19 +24,23 @@ import androidx.navigation.navArgument
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.borrowed.app.R
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.borrowed.app.ui.auth.AuthenticationScreen
 import com.borrowed.app.ui.auth.SessionLoadingScreen
+import com.borrowed.app.ui.home.HomeScreen
 import com.borrowed.app.ui.item.AddEditItemScreen
-import com.borrowed.app.ui.viewmodel.AuthViewModel
 import com.borrowed.app.ui.viewmodel.AddEditViewModel
+import com.borrowed.app.ui.viewmodel.AuthViewModel
+import com.borrowed.app.ui.viewmodel.HomeViewModel
 
 @Composable
 fun AppNavigation(
     navController: NavHostController = rememberNavController(),
     authViewModel: AuthViewModel = viewModel()
 ) {
-    val authState by authViewModel.uiState.collectAsStateWithLifecycle()
+    val authState = authViewModel.uiState.collectAsStateWithLifecycle().value
 
     if (authState.isCheckingSession) {
         SessionLoadingScreen()
@@ -70,24 +73,56 @@ fun AppNavigation(
         }
 
         composable(AppRoutes.HOME) {
-            HomePlaceholder(
-                onAddItem = { navController.navigate(AppRoutes.addEditItem()) },
-                onSettings = { navController.navigate(AppRoutes.SETTINGS) },
-                onSignOut = authViewModel::signOut
+            val homeViewModel: HomeViewModel = viewModel()
+            val homeState = homeViewModel.uiState.collectAsStateWithLifecycle().value
+            val lifecycleOwner = LocalLifecycleOwner.current
+
+            // Refresh records whenever the user returns to the Home screen.
+            DisposableEffect(lifecycleOwner, homeViewModel) {
+                val observer = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_RESUME) {
+                        homeViewModel.loadItems()
+                    }
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose {
+                    lifecycleOwner.lifecycle.removeObserver(observer)
+                }
+            }
+
+            HomeScreen(
+                state = homeState,
+                onAddItem = {
+                    navController.navigate(AppRoutes.addEditItem())
+                },
+                onItemClick = { item ->
+                    item.id?.let { itemId ->
+                        navController.navigate(AppRoutes.addEditItem(itemId))
+                    }
+                },
+                onSettings = {
+                    navController.navigate(AppRoutes.SETTINGS)
+                },
+                onSignOut = authViewModel::signOut,
+                onRetry = homeViewModel::loadItems,
+                onFilterChange = homeViewModel::selectFilter,
+                onMarkReturned = homeViewModel::markAsReturned
             )
         }
 
         composable(
             route = AppRoutes.ADD_EDIT_ITEM,
-            arguments = listOf(navArgument("itemId") {
-                type = NavType.StringType
-                nullable = true
-                defaultValue = null
-            })
+            arguments = listOf(
+                navArgument("itemId") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
+            )
         ) { backStackEntry ->
             val itemId = backStackEntry.arguments?.getString("itemId")
             val itemViewModel: AddEditViewModel = viewModel()
-            val itemState by itemViewModel.uiState.collectAsStateWithLifecycle()
+            val itemState = itemViewModel.uiState.collectAsStateWithLifecycle().value
 
             LaunchedEffect(itemId) {
                 itemViewModel.loadItem(itemId)
@@ -120,10 +155,7 @@ fun AppNavigation(
         }
 
         composable(AppRoutes.SETTINGS) {
-            DestinationPlaceholder(
-                title = stringResource(R.string.settings_destination),
-                onBack = { navController.popBackStack() }
-            )
+            SettingsPlaceholder(onBack = { navController.popBackStack() })
         }
     }
 
@@ -147,46 +179,7 @@ fun AppNavigation(
 }
 
 @Composable
-private fun HomePlaceholder(
-    onAddItem: () -> Unit,
-    onSettings: () -> Unit,
-    onSignOut: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Text(
-            text = stringResource(R.string.welcome_title),
-            style = MaterialTheme.typography.headlineLarge,
-            color = MaterialTheme.colorScheme.primary
-        )
-        Text(
-            text = stringResource(R.string.welcome_message),
-            modifier = Modifier.padding(top = 8.dp),
-            style = MaterialTheme.typography.bodyLarge
-        )
-
-        Spacer(modifier = Modifier.height(24.dp))
-        Button(onClick = onAddItem) {
-            Text(text = stringResource(R.string.add_edit_destination))
-        }
-        Button(onClick = onSettings) {
-            Text(text = stringResource(R.string.settings_destination))
-        }
-        Spacer(modifier = Modifier.height(16.dp))
-        Button(onClick = onSignOut) {
-            Text(text = "Sign out")
-        }
-    }
-}
-
-@Composable
-private fun DestinationPlaceholder(
-    title: String,
+private fun SettingsPlaceholder(
     onBack: () -> Unit
 ) {
     Column(
@@ -197,18 +190,18 @@ private fun DestinationPlaceholder(
         verticalArrangement = Arrangement.Center
     ) {
         Text(
-            text = title,
+            text = "Settings",
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.primary
         )
         Spacer(modifier = Modifier.height(16.dp))
         Text(
-            text = stringResource(R.string.navigation_placeholder_message),
+            text = "Settings will be available in a later sprint.",
             style = MaterialTheme.typography.bodyLarge
         )
         Spacer(modifier = Modifier.height(24.dp))
         Button(onClick = onBack) {
-            Text(text = stringResource(R.string.back_button))
+            Text("Back")
         }
     }
 }

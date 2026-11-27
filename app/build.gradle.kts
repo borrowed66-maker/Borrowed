@@ -19,7 +19,7 @@ val supabaseUrl = localProperties.getProperty("SUPABASE_URL", "")
 val supabasePublishableKey = localProperties.getProperty("SUPABASE_PUBLISHABLE_KEY", "")
 
 fun String.asBuildConfigString(): String =
-    "\"${replace("\\", "\\\\").replace("\"", "\\\"")}\""
+    "\"${replace("\\", "\\\\").replace("\"", "\\\"").replace("\r", "\\r").replace("\n", "\\n")}\""
 
 android {
     namespace = "com.borrowed.app"
