@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
@@ -30,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.borrowed.app.ui.theme.BorrowedTheme
+import com.borrowed.app.util.ContactPermissionHelper
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -74,6 +78,15 @@ fun AddEditItemScreen(
     var notes by rememberSaveable(initialNotes) { mutableStateOf(initialNotes) }
     var datePickerFor by remember { mutableStateOf<String?>(null) }
     var showDeleteConfirmation by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    var contactsPermissionGranted by remember {
+        mutableStateOf(ContactPermissionHelper.hasContactsPermission(context))
+    }
+    val contactsPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        contactsPermissionGranted = granted
+    }
 
     Column(
         modifier = modifier
@@ -126,6 +139,21 @@ fun AddEditItemScreen(
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
+        TextButton(
+            onClick = {
+                contactsPermissionLauncher.launch(ContactPermissionHelper.CONTACTS_PERMISSION)
+            },
+            enabled = !contactsPermissionGranted && !isLoading && !isSaving
+        ) {
+            Text(if (contactsPermissionGranted) "Contacts access granted" else "Allow access to contacts")
+        }
+        if (contactsPermissionGranted) {
+            Text(
+                text = "Contacts permission is ready. Contact selection will be added in the next commit.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
 
         OutlinedTextField(
             value = lentDate,

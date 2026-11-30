@@ -1,5 +1,4 @@
 -- Borrowed: Row-Level Security policies for borrowed_items
--- These policies allow authenticated users to manage only their own rows.
 
 -- Ensure Row-Level Security remains enabled.
 alter table public.borrowed_items enable row level security;
@@ -44,7 +43,6 @@ to authenticated
 using (auth.uid() = user_id);
 
 -- The app uses the authenticated role after sign-in.
--- No table access is granted to the unauthenticated anon role here.
 grant select, insert, update, delete
 on table public.borrowed_items
 to authenticated;
