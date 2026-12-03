@@ -1,5 +1,12 @@
 package com.borrowed.app.navigation
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -11,6 +18,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -34,6 +45,8 @@ import com.borrowed.app.ui.item.AddEditItemScreen
 import com.borrowed.app.ui.viewmodel.AddEditViewModel
 import com.borrowed.app.ui.viewmodel.AuthViewModel
 import com.borrowed.app.ui.viewmodel.HomeViewModel
+import com.borrowed.app.util.NotificationHelper
+import com.borrowed.app.util.ReminderScheduler
 
 @Composable
 fun AppNavigation(
@@ -76,6 +89,31 @@ fun AppNavigation(
             val homeViewModel: HomeViewModel = viewModel()
             val homeState = homeViewModel.uiState.collectAsStateWithLifecycle().value
             val lifecycleOwner = LocalLifecycleOwner.current
+            val context = LocalContext.current
+            var notificationsEnabled by remember {
+                mutableStateOf(NotificationHelper.hasNotificationPermission(context))
+            }
+            val notificationPermissionLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestPermission(),
+                onResult = { granted -> notificationsEnabled = granted }
+            )
+
+            // Create the notification channel and keep reminders in step with saved records.
+            LaunchedEffect(Unit) {
+                NotificationHelper.createNotificationChannel(context)
+            }
+            LaunchedEffect(homeState.items, homeState.hasLoaded) {
+                if (homeState.hasLoaded) {
+                    homeState.items.forEach { item ->
+                        val itemId = item.id ?: return@forEach
+                        if (item.isReturned) {
+                            ReminderScheduler.cancelReminder(context, itemId)
+                        } else {
+                            ReminderScheduler.scheduleReminder(context, item)
+                        }
+                    }
+                }
+            }
 
             // Refresh records whenever the user returns to the Home screen.
             DisposableEffect(lifecycleOwner, homeViewModel) {
@@ -106,7 +144,16 @@ fun AppNavigation(
                 onSignOut = authViewModel::signOut,
                 onRetry = homeViewModel::loadItems,
                 onFilterChange = homeViewModel::selectFilter,
-                onMarkReturned = homeViewModel::markAsReturned
+                onMarkReturned = homeViewModel::markAsReturned,
+                notificationsEnabled = notificationsEnabled,
+                onEnableReminders = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+                        PackageManager.PERMISSION_GRANTED
+                    ) {
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
             )
         }
 
@@ -127,7 +174,13 @@ fun AppNavigation(
             LaunchedEffect(itemId) {
                 itemViewModel.loadItem(itemId)
             }
+            val context = LocalContext.current
             LaunchedEffect(itemState.isSaved, itemState.isDeleted) {
+                if (itemState.isDeleted) {
+                    itemState.item?.id?.let { itemId ->
+                        ReminderScheduler.cancelReminder(context, itemId)
+                    }
+                }
                 if (itemState.isSaved || itemState.isDeleted) {
                     navController.popBackStack()
                 }

@@ -50,7 +50,9 @@ fun HomeScreen(
     onSignOut: () -> Unit,
     onRetry: () -> Unit,
     onFilterChange: (HomeFilter) -> Unit,
-    onMarkReturned: (String) -> Unit
+    onMarkReturned: (String) -> Unit,
+    notificationsEnabled: Boolean,
+    onEnableReminders: () -> Unit
 ) {
     var selectedItem by remember { mutableStateOf<BorrowedItem?>(null) }
     var itemToMarkReturned by remember { mutableStateOf<BorrowedItem?>(null) }
@@ -95,6 +97,21 @@ fun HomeScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text("＋  Add an item")
+        }
+
+        if (!notificationsEnabled) {
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = onEnableReminders,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Enable return reminders")
+            }
+            Text(
+                text = "Allow notifications to receive reminders on expected return dates.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
 
         if (state.errorMessage != null && state.items.isNotEmpty()) {
