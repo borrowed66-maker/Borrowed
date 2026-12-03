@@ -15,8 +15,10 @@ if (localPropertiesFile.exists()) {
     localPropertiesFile.inputStream().use { localProperties.load(it) }
 }
 
-val supabaseUrl = localProperties.getProperty("SUPABASE_URL", "")
-val supabasePublishableKey = localProperties.getProperty("SUPABASE_PUBLISHABLE_KEY", "")
+val supabaseUrl = localProperties.getProperty("SUPABASE_URL")?.takeIf { it.isNotBlank() }
+    ?: "https://qylsdfcmlixpvtfqyckn.supabase.co"
+val supabasePublishableKey = localProperties.getProperty("SUPABASE_PUBLISHABLE_KEY")?.takeIf { it.isNotBlank() }
+    ?: "sb_publishable_JQkSzJAcNzqBkOgOLMoWqw_aLZN4xWM"
 
 fun String.asBuildConfigString(): String =
     "\"${replace("\\", "\\\\").replace("\"", "\\\"").replace("\r", "\\r").replace("\n", "\\n")}\""
