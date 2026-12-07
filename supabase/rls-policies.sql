@@ -1,6 +1,5 @@
 -- Borrowed: Row-Level Security policies for borrowed_items
 
--- Ensure Row-Level Security remains enabled.
 alter table public.borrowed_items enable row level security;
 
 drop policy if exists "Users can view their own borrowed items"
@@ -26,8 +25,7 @@ for insert
 to authenticated
 with check (auth.uid() = user_id);
 
--- A signed-in user can update only their own rows. The WITH CHECK clause
--- also prevents changing user_id to another user's ID.
+-- A signed-in user can update only their own rows.
 create policy "Users can update their own borrowed items"
 on public.borrowed_items
 for update

@@ -7,27 +7,21 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.runtime.collectAsState
+import kotlinx.coroutines.launch
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -35,17 +29,16 @@ import androidx.navigation.navArgument
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.borrowed.app.ui.auth.AuthenticationScreen
 import com.borrowed.app.ui.auth.SessionLoadingScreen
 import com.borrowed.app.ui.home.HomeScreen
 import com.borrowed.app.ui.item.AddEditItemScreen
+import com.borrowed.app.ui.settings.SettingsScreen
 import com.borrowed.app.ui.viewmodel.AddEditViewModel
 import com.borrowed.app.ui.viewmodel.AuthViewModel
 import com.borrowed.app.ui.viewmodel.HomeViewModel
 import com.borrowed.app.util.NotificationHelper
+import com.borrowed.app.util.NotificationPreferences
 import com.borrowed.app.util.ReminderScheduler
 
 @Composable
@@ -90,23 +83,26 @@ fun AppNavigation(
             val homeState = homeViewModel.uiState.collectAsStateWithLifecycle().value
             val lifecycleOwner = LocalLifecycleOwner.current
             val context = LocalContext.current
-            var notificationsEnabled by remember {
+            var notificationPermissionGranted by remember {
                 mutableStateOf(NotificationHelper.hasNotificationPermission(context))
             }
+            val remindersEnabled by NotificationPreferences
+                .getNotificationsEnabled(context)
+                .collectAsState(initial = true)
             val notificationPermissionLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.RequestPermission(),
-                onResult = { granted -> notificationsEnabled = granted }
+                onResult = { granted -> notificationPermissionGranted = granted }
             )
 
             // Create the notification channel and keep reminders in step with saved records.
             LaunchedEffect(Unit) {
                 NotificationHelper.createNotificationChannel(context)
             }
-            LaunchedEffect(homeState.items, homeState.hasLoaded) {
+            LaunchedEffect(homeState.items, homeState.hasLoaded, remindersEnabled) {
                 if (homeState.hasLoaded) {
                     homeState.items.forEach { item ->
                         val itemId = item.id ?: return@forEach
-                        if (item.isReturned) {
+                        if (item.isReturned || !remindersEnabled) {
                             ReminderScheduler.cancelReminder(context, itemId)
                         } else {
                             ReminderScheduler.scheduleReminder(context, item)
@@ -145,7 +141,7 @@ fun AppNavigation(
                 onRetry = homeViewModel::loadItems,
                 onFilterChange = homeViewModel::selectFilter,
                 onMarkReturned = homeViewModel::markAsReturned,
-                notificationsEnabled = notificationsEnabled,
+                notificationsEnabled = !remindersEnabled || notificationPermissionGranted,
                 onEnableReminders = {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                         context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
@@ -208,7 +204,21 @@ fun AppNavigation(
         }
 
         composable(AppRoutes.SETTINGS) {
-            SettingsPlaceholder(onBack = { navController.popBackStack() })
+            val context = LocalContext.current
+            val scope = rememberCoroutineScope()
+            val remindersEnabled by NotificationPreferences
+                .getNotificationsEnabled(context)
+                .collectAsState(initial = true)
+
+            SettingsScreen(
+                notificationsEnabled = remindersEnabled,
+                onNotificationsChange = { enabled ->
+                    scope.launch {
+                        NotificationPreferences.setNotificationsEnabled(context, enabled)
+                    }
+                },
+                onBack = { navController.popBackStack() }
+            )
         }
     }
 
@@ -227,34 +237,6 @@ fun AppNavigation(
                 }
                 launchSingleTop = true
             }
-        }
-    }
-}
-
-@Composable
-private fun SettingsPlaceholder(
-    onBack: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Text(
-            text = "Settings",
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.primary
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(
-            text = "Settings will be available in a later sprint.",
-            style = MaterialTheme.typography.bodyLarge
-        )
-        Spacer(modifier = Modifier.height(24.dp))
-        Button(onClick = onBack) {
-            Text("Back")
         }
     }
 }
