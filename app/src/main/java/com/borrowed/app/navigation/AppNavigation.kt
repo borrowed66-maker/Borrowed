@@ -209,6 +209,11 @@ fun AppNavigation(
             val remindersEnabled by NotificationPreferences
                 .getNotificationsEnabled(context)
                 .collectAsState(initial = true)
+            val homeEntry = remember(navController) {
+                navController.getBackStackEntry(AppRoutes.HOME)
+            }
+            val homeViewModel: HomeViewModel = viewModel(viewModelStoreOwner = homeEntry)
+            val homeState = homeViewModel.uiState.collectAsStateWithLifecycle().value
 
             SettingsScreen(
                 notificationsEnabled = remindersEnabled,
@@ -217,6 +222,19 @@ fun AppNavigation(
                         NotificationPreferences.setNotificationsEnabled(context, enabled)
                     }
                 },
+                isClearingRecords = homeState.isClearingRecords,
+                clearRecordsError = homeState.errorMessage,
+                isSigningOut = authState.isLoading,
+                signOutError = authState.errorMessage,
+                onClearRecords = {
+                    val itemIds = homeState.items.mapNotNull { it.id }
+                    homeViewModel.clearAllItems {
+                        itemIds.forEach { itemId ->
+                            ReminderScheduler.cancelReminder(context, itemId)
+                        }
+                    }
+                },
+                onSignOut = authViewModel::signOut,
                 onBack = { navController.popBackStack() }
             )
         }

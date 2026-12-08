@@ -15,6 +15,7 @@ enum class HomeFilter {
 data class HomeUiState(
     val items: List<BorrowedItem> = emptyList(),
     val isLoading: Boolean = false,
+    val isClearingRecords: Boolean = false,
     val errorMessage: String? = null,
     val hasLoaded: Boolean = false,
     val selectedFilter: HomeFilter = HomeFilter.ALL

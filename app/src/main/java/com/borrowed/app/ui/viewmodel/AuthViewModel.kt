@@ -47,7 +47,13 @@ class AuthViewModel : ViewModel() {
                             _uiState.update {
                                 it.copy(
                                     isCheckingSession = false,
-                                    isAuthenticated = false
+                                    isAuthenticated = false,
+                                    email = "",
+                                    password = "",
+                                    confirmPassword = "",
+                                    isLoading = false,
+                                    errorMessage = null,
+                                    infoMessage = null
                                 )
                             }
                         }

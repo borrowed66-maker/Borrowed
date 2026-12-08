@@ -59,6 +59,40 @@ class HomeViewModel(
         }
     }
 
+    /** Deletes all records for the signed-in user. */
+    fun clearAllItems(onSuccess: () -> Unit) {
+        if (_uiState.value.isClearingRecords) return
+
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(isClearingRecords = true, errorMessage = null)
+            }
+
+            try {
+                repository.deleteAllItems().getOrThrow()
+                _uiState.update {
+                    it.copy(
+                        items = emptyList(),
+                        isClearingRecords = false,
+                        errorMessage = null
+                    )
+                }
+                onSuccess()
+            } catch (exception: Exception) {
+                val message = exception.message
+                    ?.trim()
+                    ?.takeIf { it.isNotBlank() }
+                    ?: "Unable to clear your lending records. Please try again."
+                _uiState.update {
+                    it.copy(
+                        isClearingRecords = false,
+                        errorMessage = message.take(220)
+                    )
+                }
+            }
+        }
+    }
+
     /** Changes the filter used by the Home screen item list. */
     fun selectFilter(filter: HomeFilter) {
         _uiState.update { it.copy(selectedFilter = filter) }

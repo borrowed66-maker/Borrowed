@@ -70,6 +70,17 @@ class BorrowedItemRepository(
         }
     }
 
+    /** Deletes all lending records owned by the currently signed-in user. */
+    suspend fun deleteAllItems(): Result<Unit> = runCatching {
+        val userId = requireSignedInUserId()
+
+        client.from(TABLE_NAME).delete {
+            filter {
+                eq("user_id", userId)
+            }
+        }
+    }
+
     /** Marks one of the current user's records as returned. */
     suspend fun markAsReturned(itemId: String): Result<Unit> = runCatching {
         val userId = requireSignedInUserId()
