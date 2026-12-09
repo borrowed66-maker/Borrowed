@@ -105,6 +105,14 @@ class AddEditViewModel(
     private fun validate(form: AddEditItemForm): String? {
         if (form.itemName.isBlank()) return "Enter the item name."
         if (form.borrowerName.isBlank()) return "Enter the borrower's name."
+        if (form.contactNumber.isNotBlank()) {
+            val digits = form.contactNumber.filter { it.isDigit() }
+            if (digits.length !in 7..15 ||
+                form.contactNumber.any { !it.isDigit() && it !in "+ -()" }
+            ) {
+                return "Enter a valid contact number with 7 to 15 digits."
+            }
+        }
         val lentDate = runCatching { LocalDate.parse(form.lentDate) }.getOrNull()
             ?: return "Choose a valid lending date."
         val returnDate = runCatching { LocalDate.parse(form.returnDate) }.getOrNull()

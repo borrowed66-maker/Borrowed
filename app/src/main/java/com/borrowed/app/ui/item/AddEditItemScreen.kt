@@ -51,7 +51,7 @@ data class AddEditItemForm(
     val notes: String
 )
 
-/** UI for entering or editing a lending record. Database work is added in Commit 10. */
+/** UI for entering and validating a lending record. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddEditItemScreen(
@@ -80,6 +80,21 @@ fun AddEditItemScreen(
     var notes by rememberSaveable(initialNotes) { mutableStateOf(initialNotes) }
     var datePickerFor by remember { mutableStateOf<String?>(null) }
     var showDeleteConfirmation by remember { mutableStateOf(false) }
+    var showValidationErrors by remember { mutableStateOf(false) }
+
+    val itemNameError = showValidationErrors && itemName.isBlank()
+    val borrowerNameError = showValidationErrors && borrowerName.isBlank()
+    val contactDigits = contactNumber.filter { it.isDigit() }
+    val contactNumberInvalid = contactNumber.isNotBlank() &&
+        (contactDigits.length !in 7..15 ||
+            contactNumber.any { !it.isDigit() && it !in "+ -()" })
+    val contactNumberError = showValidationErrors && contactNumberInvalid
+    val parsedLentDate = runCatching { LocalDate.parse(lentDate) }.getOrNull()
+    val parsedReturnDate = runCatching { LocalDate.parse(returnDate) }.getOrNull()
+    val lentDateError = showValidationErrors && parsedLentDate == null
+    val returnDateError = showValidationErrors &&
+        (parsedReturnDate == null ||
+            (parsedLentDate != null && parsedReturnDate.isBefore(parsedLentDate)))
     val context = LocalContext.current
     var contactsPermissionGranted by remember {
         mutableStateOf(ContactPermissionHelper.hasContactsPermission(context))
@@ -144,6 +159,10 @@ fun AddEditItemScreen(
             label = { Text("Item name") },
             placeholder = { Text("e.g. Calculator") },
             singleLine = true,
+            isError = itemNameError,
+            supportingText = if (itemNameError) {
+                { Text("Enter the item name.") }
+            } else null,
             modifier = Modifier.fillMaxWidth()
         )
         OutlinedTextField(
@@ -153,6 +172,10 @@ fun AddEditItemScreen(
             label = { Text("Borrower name") },
             placeholder = { Text("Who borrowed the item?") },
             singleLine = true,
+            isError = borrowerNameError,
+            supportingText = if (borrowerNameError) {
+                { Text("Enter the borrower's name.") }
+            } else null,
             modifier = Modifier.fillMaxWidth()
         )
         OutlinedTextField(
@@ -162,6 +185,10 @@ fun AddEditItemScreen(
             label = { Text("Contact number (optional)") },
             placeholder = { Text("Enter phone number") },
             singleLine = true,
+            isError = contactNumberError,
+            supportingText = if (contactNumberError) {
+                { Text("Enter a valid phone number with 7 to 15 digits.") }
+            } else null,
             modifier = Modifier.fillMaxWidth()
         )
         if (contactsPermissionGranted) {
@@ -195,6 +222,10 @@ fun AddEditItemScreen(
             trailingIcon = {
                 TextButton(onClick = { datePickerFor = "lent" }) { Text("Choose") }
             },
+            isError = lentDateError,
+            supportingText = if (lentDateError) {
+                { Text("Choose a valid lending date.") }
+            } else null,
             modifier = Modifier.fillMaxWidth()
         )
         OutlinedTextField(
@@ -205,6 +236,18 @@ fun AddEditItemScreen(
             trailingIcon = {
                 TextButton(onClick = { datePickerFor = "return" }) { Text("Choose") }
             },
+            isError = returnDateError,
+            supportingText = if (returnDateError) {
+                {
+                    Text(
+                        if (parsedReturnDate == null) {
+                            "Choose a valid expected return date."
+                        } else {
+                            "Return date cannot be before the lending date."
+                        }
+                    )
+                }
+            } else null,
             modifier = Modifier.fillMaxWidth()
         )
         OutlinedTextField(
@@ -232,6 +275,14 @@ fun AddEditItemScreen(
             Button(
                 enabled = !isLoading && !isSaving && !isDeleting,
                 onClick = {
+                    showValidationErrors = true
+                    if (itemName.isBlank() || borrowerName.isBlank() ||
+                        contactNumberInvalid || parsedLentDate == null ||
+                        parsedReturnDate == null || parsedReturnDate.isBefore(parsedLentDate)
+                    ) {
+                        return@Button
+                    }
+
                     onSave(
                         AddEditItemForm(
                             itemName = itemName.trim(),

@@ -86,6 +86,13 @@ fun AuthenticationScreen(
                     label = { Text("Email address") },
                     singleLine = true,
                     enabled = !state.isLoading,
+                    isError = state.email.isNotBlank() &&
+                        !android.util.Patterns.EMAIL_ADDRESS.matcher(state.email.trim()).matches(),
+                    supportingText = if (state.email.isNotBlank() &&
+                        !android.util.Patterns.EMAIL_ADDRESS.matcher(state.email.trim()).matches()
+                    ) {
+                        { Text("Enter a valid email address.") }
+                    } else null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
                 )
                 Spacer(Modifier.height(14.dp))
@@ -102,6 +109,13 @@ fun AuthenticationScreen(
                     } else {
                         PasswordVisualTransformation()
                     },
+                    isError = state.password.isNotBlank() && state.isSignUp &&
+                        state.password.length < 6,
+                    supportingText = if (state.password.isNotBlank() && state.isSignUp &&
+                        state.password.length < 6
+                    ) {
+                        { Text("Use at least 6 characters.") }
+                    } else null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     trailingIcon = {
                         TextButton(onClick = onPasswordVisibilityChange) {
@@ -124,6 +138,13 @@ fun AuthenticationScreen(
                         } else {
                             PasswordVisualTransformation()
                         },
+                        isError = state.confirmPassword.isNotBlank() &&
+                            state.confirmPassword != state.password,
+                        supportingText = if (state.confirmPassword.isNotBlank() &&
+                            state.confirmPassword != state.password
+                        ) {
+                            { Text("Passwords do not match.") }
+                        } else null,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         trailingIcon = {
                             TextButton(onClick = onConfirmPasswordVisibilityChange) {
