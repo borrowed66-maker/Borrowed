@@ -17,6 +17,11 @@ object ReminderScheduler {
     /** Schedules a reminder. Returns false if the item has no ID or its reminder time has passed. */
     fun scheduleReminder(context: Context, item: BorrowedItem): Boolean {
         val itemId = item.id ?: return false
+
+        // Remove an older alarm before checking the updated record.
+        // This prevents a previous reminder firing after the due date changes.
+        cancelReminder(context, itemId)
+
         if (item.isReturned) return false
 
         val returnDate = runCatching { LocalDate.parse(item.returnDate) }.getOrNull()
