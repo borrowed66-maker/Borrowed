@@ -113,10 +113,17 @@ class AddEditViewModel(
                 return "Enter a valid contact number with 7 to 15 digits."
             }
         }
-        val lentDate = runCatching { LocalDate.parse(form.lentDate) }.getOrNull()
-            ?: return "Choose a valid lending date."
-        val returnDate = runCatching { LocalDate.parse(form.returnDate) }.getOrNull()
-            ?: return "Choose a valid expected return date."
+        val lentDate = try {
+            LocalDate.parse(form.lentDate)
+        } catch (_: Exception) {
+            return "Choose a valid lending date."
+        }
+
+        val returnDate = try {
+            LocalDate.parse(form.returnDate)
+        } catch (_: Exception) {
+            return "Choose a valid expected return date."
+        }
         if (returnDate.isBefore(lentDate)) {
             return "The expected return date cannot be before the lending date."
         }

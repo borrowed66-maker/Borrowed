@@ -43,16 +43,16 @@ class HomeViewModel(
                     )
                 }
             } catch (exception: Exception) {
-                val message = exception.message
-                    ?.trim()
-                    ?.takeIf { it.isNotBlank() }
-                    ?: "Unable to load your lending records. Please try again."
+                val message = readableError(
+                    exception,
+                    "Unable to load your lending records. Please try again."
+                )
 
                 _uiState.update {
                     it.copy(
                         isLoading = false,
                         hasLoaded = true,
-                        errorMessage = message.take(220)
+                        errorMessage = message
                     )
                 }
             }
@@ -79,14 +79,14 @@ class HomeViewModel(
                 }
                 onSuccess()
             } catch (exception: Exception) {
-                val message = exception.message
-                    ?.trim()
-                    ?.takeIf { it.isNotBlank() }
-                    ?: "Unable to clear your lending records. Please try again."
+                val message = readableError(
+                    exception,
+                    "Unable to clear your lending records. Please try again."
+                )
                 _uiState.update {
                     it.copy(
                         isClearingRecords = false,
-                        errorMessage = message.take(220)
+                        errorMessage = message
                     )
                 }
             }
@@ -113,13 +113,23 @@ class HomeViewModel(
                     )
                 }
             } catch (exception: Exception) {
-                val message = exception.message
-                    ?.trim()
-                    ?.takeIf { it.isNotBlank() }
-                    ?: "Unable to update this lending record. Please try again."
-                _uiState.update { it.copy(errorMessage = message.take(220)) }
+                val message = readableError(
+                    exception,
+                    "Unable to update this lending record. Please try again."
+                )
+                _uiState.update { it.copy(errorMessage = message) }
             }
         }
+    }
+
+    private fun readableError(exception: Exception, fallbackMessage: String): String {
+        val message = exception.message?.trim()
+
+        if (message.isNullOrBlank()) {
+            return fallbackMessage
+        }
+
+        return message.take(220)
     }
 
     /** Clears the error message after it has been displayed. */

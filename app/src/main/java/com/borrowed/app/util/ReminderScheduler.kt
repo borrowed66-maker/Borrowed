@@ -24,8 +24,11 @@ object ReminderScheduler {
 
         if (item.isReturned) return false
 
-        val returnDate = runCatching { LocalDate.parse(item.returnDate) }.getOrNull()
-            ?: return false
+        val returnDate = try {
+            LocalDate.parse(item.returnDate)
+        } catch (_: Exception) {
+            return false
+        }
         val reminderTime = returnDate.atTime(LocalTime.of(REMINDER_HOUR, 0))
             .atZone(ZoneId.systemDefault())
             .toInstant()

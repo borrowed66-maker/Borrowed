@@ -42,9 +42,11 @@ data class HomeUiState(
 fun BorrowedItem.isOverdue(today: LocalDate = LocalDate.now()): Boolean {
     if (isReturned) return false
 
-    val dueDate = runCatching {
+    val dueDate = try {
         LocalDate.parse(returnDate)
-    }.getOrNull() ?: return false
+    } catch (_: Exception) {
+        return false
+    }
 
     return dueDate.isBefore(today)
 }
